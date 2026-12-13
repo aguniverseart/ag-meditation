@@ -2,29 +2,111 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>AG! — 3D Sanctuary</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>AG! — Sanctuary</title>
 <style>
-*{margin:0;padding:0;box-sizing:border-box;user-select:none}
-body{background:#040807;overflow:hidden;height:100vh;width:100vw;font-family:Georgia,serif;color:#e2c778}
-#art{position:fixed;inset:-6%;background:radial-gradient(circle at 50% 40%,#172821 0%,#030605 88%),url('art.webp') center/cover no-repeat;background-blend-mode:screen;opacity:.38;filter:contrast(1.18) brightness(.72);transition:transform .25s ease-out;z-index:1}
-canvas{position:fixed;inset:0;z-index:2;pointer-events:none}
-#gate{position:fixed;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:rgba(3,6,5,.78);backdrop-filter:blur(5px);transition:opacity 1s}
-#gate h2{font-size:15px;letter-spacing:6px;font-weight:400;opacity:.85}
-#go{background:0 0;border:1px solid rgba(226,199,120,.6);color:#e2c778;font:inherit;font-size:13px;letter-spacing:4px;padding:15px 34px;border-radius:30px;cursor:pointer}
+@import url('https://googleapis.com');
+* { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+body { background: #040807; overflow: hidden; height: 100vh; width: 100vw; font-family: 'Cinzel', Georgia, serif; color: #e2c778; }
+#veil { position: fixed; inset: 0; background: radial-gradient(circle at 50% 35%, #162620 0%, #030605 85%), url('art.webp') center/cover no-repeat; background-blend-mode: screen; opacity: 0.28; filter: contrast(1.15) brightness(0.65); transition: opacity 2.5s ease; z-index: 1; }
+.pulse { animation: slowPulse 8s infinite ease-in-out; }
+@keyframes slowPulse { 0%, 100% { transform: scale(1); opacity: 0.42; } 50% { transform: scale(1.05); opacity: 0.62; } }
+canvas { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
+#gate { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: rgba(3, 6, 5, 0.72); backdrop-filter: blur(4px); transition: opacity 1.2s ease; }
+#gate h2 { font-size: 15px; letter-spacing: 6px; font-weight: 500; opacity: 0.8; text-align: center; padding: 0 20px; }
+#enterBtn { background: transparent; border: 1px solid rgba(226, 199, 120, 0.55); color: #e2c778; font-family: inherit; font-size: 13px; letter-spacing: 4px; padding: 15px 34px; border-radius: 30px; cursor: pointer; box-shadow: 0 0 25px rgba(226, 199, 120, 0.12); transition: transform 0.2s, box-shadow 0.3s; }
+#enterBtn:active { transform: scale(0.95); }
 </style>
 </head>
 <body>
-<div id="art"></div><canvas id="c"></canvas>
-<div id="gate"><h2>AG! 3D SANCTUARY</h2><button id="go">ENTER</button></div>
+<div id="veil"></div>
+<canvas id="field"></canvas>
+<div id="gate">
+  <h2>AG! FOREST SANCTUARY</h2>
+  <button id="enterBtn">ENTER MEDITATION</button>
+</div>
+  <a href="https://aguniverseart.github.io" style="position:fixed;top:16px;left:16px;z-index:10;color:rgba(226,199,120,0.65);text-decoration:none;font-size:11px;letter-spacing:3px;border:1px solid rgba(226,199,120,0.3);padding:7px 14px;border-radius:20px;background:rgba(3,6,5,0.5);">← AG!</a>
+
 <script>
-const art=document.getElementById('art'),c=document.getElementById('c'),x=c.getContext('2d');
-let w,h,tx=0,ty=0,pts=[];
-const fit=()=>{w=c.width=innerWidth;h=c.height=innerHeight};onresize=fit;fit();
-for(let i=0;i<85;i++)pts.push({x:(Math.random()-.5)*1100,y:(Math.random()-.5)*1600,z:Math.random()*800+60});
-onpointermove=e=>{tx=(e.clientX/w-.5)*80;ty=(e.clientY/h-.5)*80;art.style.transform=`translate(${-tx*.25}px,${-ty*.25}px) scale(1.06)`};
-function run(){x.clearRect(0,0,w,h);pts.forEach(p=>{p.z-=1.3;if(p.z<10)p.z=860;const s=380/(380+p.z),px=w/2+(p.x-tx)*s,py=h/2+(p.y-ty)*s;x.fillStyle=`rgba(226,199,120,${Math.min(.9,s*1.2)})`;x.beginPath();x.arc(px,py,Math.max(.6,3.8*s),0,6.28);x.fill()});requestAnimationFrame(run)}
-document.getElementById('go').onclick=()=>{const g=document.getElementById('gate');g.style.opacity=0;setTimeout(()=>g.remove(),1000);const a=new(window.AudioContext||webkitAudioContext)(),o=a.createOscillator(),gn=a.createGain();o.frequency.value=64;gn.gain.value=.07;o.connect(gn);gn.connect(a.destination);o.start();run()};
+const veil = document.getElementById('veil');
+const gate = document.getElementById('gate');
+const btn = document.getElementById('enterBtn');
+const cvs = document.getElementById('field');
+const ctx = cvs.getContext('2d');
+let W, H, ac, running = false, nodes = [];
+
+function fit() { W = cvs.width = window.innerWidth; H = cvs.height = window.innerHeight; }
+window.addEventListener('resize', fit); fit();
+
+function initSound() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  ac = new AC();
+  const drone = ac.createOscillator(), sub = ac.createOscillator(), gain = ac.createGain();
+  drone.type = 'sine'; drone.frequency.value = 64;
+  sub.type = 'triangle'; sub.frequency.value = 96;
+  gain.gain.setValueAtTime(0.001, ac.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.09, ac.currentTime + 4);
+  drone.connect(gain); sub.connect(gain); gain.connect(ac.destination);
+  drone.start(); sub.start();
+
+  setInterval(() => {
+    if (!ac || Math.random() < 0.35) return;
+    const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+    const base = 1800 + Math.random() * 1400;
+    o.type = 'sine';
+    o.frequency.setValueAtTime(base, t);
+    o.frequency.exponentialRampToValueAtTime(base * 1.28, t + 0.09);
+    o.frequency.exponentialRampToValueAtTime(base * 0.85, t + 0.22);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.035, t + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+    o.connect(g); g.connect(ac.destination);
+    o.start(t); o.stop(t + 0.26);
+  }, 3400);
+}
+function spawnMote(x, y, wave) {
+  nodes.push({
+    x: x ?? Math.random() * W, y: y ?? Math.random() * H,
+    vx: (Math.random() - 0.5) * 0.35, vy: -0.15 - Math.random() * 0.35,
+    r: wave ? 4 : 1.5 + Math.random() * 2, life: 1, wave: !!wave
+  });
+}
+
+function loop() {
+  ctx.clearRect(0, 0, W, H);
+  if (nodes.length < 48 && Math.random() < 0.2) spawnMote();
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const p = nodes[i];
+    if (p.wave) {
+      p.r += 2.2; p.life -= 0.015;
+      ctx.strokeStyle = `rgba(226, 199, 120, ${p.life * 0.45})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      p.x += p.vx; p.y += p.vy; p.life -= 0.0025;
+      ctx.fillStyle = `rgba(235, 210, 135, ${Math.sin(p.life * Math.PI) * 0.75})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+    }
+    if (p.life <= 0) nodes.splice(i, 1);
+  }
+  requestAnimationFrame(loop);
+}
+
+btn.addEventListener('click', () => {
+  if (running) return; running = true;
+  gate.style.opacity = '0';
+  setTimeout(() => gate.remove(), 1200);
+  veil.classList.add('pulse');
+  initSound();
+  for (let i = 0; i < 30; i++) spawnMote();
+  loop();
+});
+
+window.addEventListener('pointerdown', (e) => {
+  if (!running) return;
+  spawnMote(e.clientX, e.clientY, true);
+  for (let i = 0; i < 4; i++) spawnMote(e.clientX, e.clientY, false);
+});
 </script>
 </body>
 </html>
